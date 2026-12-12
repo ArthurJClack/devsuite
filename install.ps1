@@ -70,7 +70,7 @@ $links = @(
 foreach ($l in $links) {
   try {
     $s = $w.CreateShortcut($l); $s.TargetPath = $exe; $s.WorkingDirectory = $dir
-    $s.Description = 'fish market studios hq'; $s.Save()
+    $s.Description = 'fish market studios hq'; $s.IconLocation = "$exe,0"; $s.Save()
   } catch { }
 }
 

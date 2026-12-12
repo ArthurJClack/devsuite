@@ -27,7 +27,8 @@ type Game struct {
 	Tools    []Tool      `json:"tools,omitempty"`
 	Publish  string      `json:"publish,omitempty"` // local script, run in hq with live output
 	Hotfix   string      `json:"hotfix,omitempty"`
-	Release  *ReleaseCfg `json:"release,omitempty"` // or: a github actions workflow does the release
+	Release  *ReleaseCfg `json:"release,omitempty"`  // or: a github actions workflow does the release
+	Archived bool        `json:"archived,omitempty"` // hidden everywhere (settings → archive brings it back)
 }
 
 // ReleaseCfg: publishing = starting a workflow_dispatch on github and watching it.

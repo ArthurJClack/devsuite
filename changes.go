@@ -38,7 +38,7 @@ func (s *Server) apiChanges(w http.ResponseWriter, r *http.Request) (any, error)
 	per := 25
 	var games []Game
 	for _, g := range s.team().Games {
-		if q.Get("game") == "" || q.Get("game") == g.ID {
+		if (q.Get("game") == "" && !g.Archived) || q.Get("game") == g.ID {
 			games = append(games, g)
 		}
 	}

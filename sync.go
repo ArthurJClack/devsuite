@@ -138,6 +138,9 @@ func (s *Server) syncAll(op, msg string) []map[string]string {
 	l := s.store.Get()
 	out := []map[string]string{}
 	for _, g := range s.team().Games {
+		if g.Archived {
+			continue
+		}
 		row := map[string]string{"game": g.ID, "name": g.Name}
 		st := localStatus(l.Workspace, g)
 		switch {
@@ -174,7 +177,7 @@ func (s *Server) fetchAll() {
 	}
 	for _, g := range s.team().Games {
 		dir := gamePath(l.Workspace, g)
-		if !fileExists(filepath.Join(dir, ".git", "HEAD")) {
+		if g.Archived || !fileExists(filepath.Join(dir, ".git", "HEAD")) {
 			continue
 		}
 		lk, _ := s.jobs.locks.LoadOrStore(g.ID, &sync.Mutex{})

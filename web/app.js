@@ -120,6 +120,8 @@ function prompt2(title, label, placeholder = '', multiline = false, extra = '') 
 const BF = (() => { try { return JSON.parse(localStorage.getItem('hqBoardFilters')) || {}; } catch (e) { return {}; } })();
 const S = { state: null, remote: [], activity: [], board: { cards: [], loaded: false, loading: false, error: '', at: 0, view: localStorage.getItem('hqBoard') || 'all', q: BF.q || '', mine: !!BF.mine, prio: BF.prio || '', tag: BF.tag || '', allDone: false }, templates: {}, chat: [], chatLoaded: false, team: null, page: 'dash', seenChat: +localStorage.getItem('hqSeen') || 0 };
 const gameById = id => (S.state?.games || []).find(g => g.id === id);
+// archived games stay in the studio's list but don't show anywhere except settings → archive
+const liveGames = () => (S.state?.games || []).filter(g => !g.archived);
 const gColor = id => gameById(id)?.color || '#8fd3ff';
 const syncOf = id => S.state?.sync?.[id] || { history: [] };
 const SYNC_ICON = { running: '⟳', ok: '✓', nothing: '·', failed: '✗' };
@@ -273,7 +275,7 @@ function renderDash() {
   const me = S.state.me?.login;
   const mine = sortCards(S.board.cards.filter(c => c.column !== 'shipped' && c.assignees.some(a => a.login === me)));
   p.innerHTML = `<div class="head"><h1>dashboard</h1><span class="grow"></span><button class="ice small" data-all="pull">⟳ update all games</button><button class="small" data-all="push">↑ push all</button><button class="ghost small" id="dRef">refresh</button></div>
-    <div class="grid cols-4">${S.state.games.map(gameTile).join('')}</div>
+    <div class="grid cols-4">${liveGames().map(gameTile).join('')}</div>
     <div class="dash">
       <div class="grid" style="align-content:start">
         <div class="panel"><h2>recent work on dev</h2><div class="feed">${!S.remoteLoaded ? '<div class="empty">loading…</div>' : S.activity.length ? S.activity.slice(0, 14).map(a => `
@@ -398,7 +400,7 @@ function renderGames() {
   const fresh = (S.state.newGames || []).filter(g => !localStorage.getItem('hq-skip-' + g.id));
   const offer = fresh.map(g => `<div class="notice"><div class="grow"><b>new game in hq: ${esc(g.name)}</b> <span class="dim">${esc(g.genre)} · ${esc(g.repo)}. add it to the studio's games list?</span></div><button class="small pri" data-addgame="${esc(g.id)}">add it</button><button class="small ghost" data-skipgame="${esc(g.id)}">not now</button></div>`).join('');
   p.innerHTML = offer + `<div class="head"><h1>games</h1><span class="dim mono">${esc(S.state.workspace)}</span><span class="grow"></span><button class="ice small" data-all="pull">⟳ update all</button><button class="small" data-all="push">↑ push all</button><button class="ghost small" id="gFetch">check github</button><button class="small" id="gEdit">edit games list</button></div>
-    <div class="grid cols-2">${S.state.games.map(g => {
+    <div class="grid cols-2">${liveGames().map(g => {
       const l = g.local;
       return `<div class="panel gcard" style="--c:${esc(g.color || '#8fd3ff')}" data-game="${esc(g.id)}">
         <div class="title"><h3>${esc(g.name)}</h3><span class="tag c">${esc(g.genre)}</span><span class="dim mono" style="font-size:12px">${esc(g.repo)}</span></div>
@@ -491,6 +493,7 @@ function cardHTML(c) {
 function boardFilter(c) {
   const B = S.board, q = B.q.trim().toLowerCase();
   if (B.view !== 'all' && c.game !== B.view) return false;
+  if (B.view === 'all' && gameById(c.game)?.archived) return false;
   if (B.mine && !c.assignees.some(a => a.login === S.state.me.login)) return false;
   if (B.tag && !c.tags.includes(B.tag)) return false;
   if (B.prio && c.priority !== B.prio) return false;
@@ -504,14 +507,15 @@ function renderBoard() {
   if (!studioReady()) { p.innerHTML = '<div class="head"><h1>board</h1></div><div class="empty">set up the studio repo first (banner up top)</div>'; return; }
   const B = S.board;
   const cards = B.cards.filter(boardFilter);
+  if (B.view !== 'all' && gameById(B.view)?.archived) B.view = 'all';
   const viewGame = B.view !== 'all' ? gameById(B.view) : null;
   const tpl = viewGame && S.templates[B.view];
   const onBoard = B.cards.filter(c => c.game === B.view).length;
   const usedTags = [...new Set(B.cards.flatMap(c => c.tags))].sort();
   const keepFocus = document.activeElement?.id === 'bq';
   p.innerHTML = `<div class="head"><h1>board</h1>
-      <span class="chips boards">${[['all', 'everything', '#8fd3ff'], ...S.state.games.map(g => [g.id, g.name, g.color])].map(([id, name, col]) =>
-        `<span class="tag chip ${B.view === id ? 'on' : ''}" data-view="${esc(id)}" style="--c:${esc(col)}">${esc(name.toLowerCase())} <b class="dim">${id === 'all' ? B.cards.filter(c => c.column !== 'shipped').length : B.cards.filter(c => c.game === id && c.column !== 'shipped').length}</b></span>`).join('')}</span>
+      <span class="chips boards">${[['all', 'everything', '#8fd3ff'], ...liveGames().map(g => [g.id, g.name, g.color])].map(([id, name, col]) =>
+        `<span class="tag chip ${B.view === id ? 'on' : ''}" data-view="${esc(id)}" style="--c:${esc(col)}">${esc(name.toLowerCase())} <b class="dim">${id === 'all' ? B.cards.filter(c => c.column !== 'shipped' && !gameById(c.game)?.archived).length : B.cards.filter(c => c.game === id && c.column !== 'shipped').length}</b></span>`).join('')}</span>
       <span class="grow"></span><button class="pri small" id="bNew">+ card</button></div>
     <div class="head filters">
       <input id="bq" placeholder="search cards…" value="${esc(B.q)}" style="max-width:220px">
@@ -524,7 +528,7 @@ function renderBoard() {
     </div>
     ${B.loaded && !B.cards.length && S.seeding ? '<div class="notice" style="margin-bottom:12px"><div class="grow"><b>setting up the board…</b> <span class="dim">adding starter cards for every game from their docs. they show up here as they land (about two minutes).</span></div></div>' : ''}
     ${B.loaded && !B.cards.length && !S.seeding ? (() => {
-      const avail = S.state.games.filter(g => S.templates[g.id]);
+      const avail = liveGames().filter(g => S.templates[g.id]);
       const n = avail.reduce((a, g) => a + S.templates[g.id].cards, 0);
       return avail.length ? `<div class="notice" style="margin-bottom:12px"><div class="grow"><b>the board is empty.</b> <span class="dim">load the starter boards: ${n} cards for ${avail.map(g => esc(g.name)).join(', ')}, made from each game's own docs (backlogs, audits, plans, status). you can edit or delete any of them.</span></div><button class="pri" id="bTplAll">load starter boards</button></div>` : '';
     })() : ''}
@@ -605,7 +609,7 @@ function cardModal(c, col) {
     <input id="ct" class="ctitle" value="${esc(c?.title || '')}" placeholder="what needs doing">
     <div class="row">
       <div><label>list</label><select id="cc">${S.state.columns.map(x => `<option ${x === (c?.column || col) ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-      <div><label>game</label><select id="cg"><option value="">—</option>${S.state.games.map(g => `<option value="${esc(g.id)}" ${g.id === (c ? c.game : B.view) ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
+      <div><label>game</label><select id="cg"><option value="">—</option>${liveGames().map(g => `<option value="${esc(g.id)}" ${g.id === (c ? c.game : B.view) ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
       <div><label>priority</label><select id="cp"><option value="">none</option>${Object.entries(PRIO).map(([k, v]) => `<option value="${k}" ${c?.priority === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div>
       <div><label>due</label><input id="cdue" type="date" value="${esc(c?.due || '')}"></div>
     </div>
@@ -730,7 +734,7 @@ function renderChanges() {
   }
   p.innerHTML = `<div class="head"><h1>changes</h1><span class="dim">everything that happened across the studio</span><span class="grow"></span><button class="ghost small" id="chRef">refresh</button></div>
     <div class="head filters">
-      <span class="chips">${[['', 'all games', '#8fd3ff'], ...S.state.games.map(g => [g.id, g.id, g.color])].map(([id, n, col]) => `<span class="tag chip ${CH.game === id ? 'on' : ''}" data-chg="${esc(id)}" style="--c:${esc(col)}">${esc(n)}</span>`).join('')}</span>
+      <span class="chips">${[['', 'all games', '#8fd3ff'], ...liveGames().map(g => [g.id, g.id, g.color])].map(([id, n, col]) => `<span class="tag chip ${CH.game === id ? 'on' : ''}" data-chg="${esc(id)}" style="--c:${esc(col)}">${esc(n)}</span>`).join('')}</span>
       <select id="chBranch" style="width:auto"><option value="dev" ${CH.branch === 'dev' ? 'selected' : ''}>dev branch</option><option value="main" ${CH.branch === 'main' ? 'selected' : ''}>main branch</option></select>
       <span class="chips">${[['commit', 'commits'], ['release', 'releases'], ['event', 'team activity']].map(([k, n]) => `<span class="tag chip ${CH.types[k] ? 'on' : ''}" data-cht="${k}">${n}</span>`).join('')}</span>
       <select id="chWho" style="width:auto"><option value="">anyone</option>${people.map(u => `<option ${CH.who === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
@@ -817,7 +821,7 @@ function markRead() {
 function renderTeam() {
   const p = $('#page-team');
   const t = S.team;
-  const repos = t ? Object.keys(t.repos) : [...S.state.games.map(g => g.id), 'studio'];
+  const repos = t ? Object.keys(t.repos) : [...liveGames().map(g => g.id), 'studio'];
   p.innerHTML = `<div class="head"><h1>team</h1><span class="grow"></span><button class="ghost small" id="tRef">refresh</button></div>
     <div class="panel"><h2>add someone</h2>
       <div class="row"><input id="tu" placeholder="their github username"></div>
@@ -892,6 +896,10 @@ function renderSettings() {
         <div class="checks"><label><input type="checkbox" id="sAuto" ${st.autoUpdate ? 'checked' : ''}> update automatically</label></div>
         <div class="btns"><button class="small" id="sCheck">check now</button>${st.update?.available ? '<button class="small pri" id="sUpd">update to ' + esc(st.update.latest) + '</button>' : ''}</div>
       </div>
+      <div class="panel"><h2>archive</h2>
+        <p class="dim" style="font-size:12px">archived games are hidden from the dashboard, games, board and changes for everyone in the studio. nothing gets deleted.</p>
+        <div class="checks">${st.games.map(g => `<label><input type="checkbox" data-arch="${esc(g.id)}" ${g.archived ? 'checked' : ''}> <span style="color:${esc(g.color || '#8fd3ff')}">●</span> ${esc(g.name.toLowerCase())}</label>`).join('')}</div>
+      </div>
       <div class="panel"><h2>github</h2>
         <div class="stat"><span>signed in as</span><b>${esc(st.me?.login)}</b></div>
         <div class="stat"><span>token from</span><b>${esc(st.tokenFrom)}</b></div>
@@ -907,6 +915,10 @@ function renderSettings() {
   if ($('#sUpd')) $('#sUpd').onclick = applyUpdate;
   $('#sLogs').onclick = async () => { try { await api('/api/logs', { body: {} }); } catch (e) { fail(e); } };
   $('#sOut').onclick = async () => { await api('/api/signout', { body: {} }); refresh(true); };
+  p.querySelectorAll('[data-arch]').forEach(cb => cb.onchange = async () => {
+    const games = st.games.map(({ local, publishKinds, ...g }) => g.id === cb.dataset.arch ? { ...g, archived: cb.checked } : g);
+    try { await api('/api/games', { body: { games } }); toast(cb.checked ? 'archived' : 'back on the list'); refresh(true); } catch (e) { cb.checked = !cb.checked; fail(e); }
+  });
 }
 
 // ------------------------------------------------------------------ loading + polling

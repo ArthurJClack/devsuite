@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- the hq cat simplified for 16-32 px: fills the square, no fish, big eyes -->
+  <rect x="0" y="0" width="512" height="512" rx="96" fill="#ff7a59"/>
+  <path d="M40 250 L64 40 L196 150 Q256 138 316 150 L448 40 L472 250 Q480 460 256 480 Q32 460 40 250Z" fill="#0d0d10"/>
+  <ellipse cx="172" cy="278" rx="62" ry="56" fill="#ffd21f"/>
+  <ellipse cx="340" cy="278" rx="62" ry="56" fill="#ffd21f"/>
+  <rect x="158" y="232" width="28" height="92" rx="14" fill="#0d0d10"/>
+  <rect x="326" y="232" width="28" height="92" rx="14" fill="#0d0d10"/>
+</svg>

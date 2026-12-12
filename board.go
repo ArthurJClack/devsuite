@@ -380,7 +380,7 @@ func (s *Server) importTemplate(j *Job, game string) error {
 	if game == "all" { // every game in the studio that has a starter board
 		tpls := loadTemplates()
 		for _, g := range s.team().Games {
-			if _, ok := tpls[g.ID]; ok {
+			if _, ok := tpls[g.ID]; ok && !g.Archived {
 				j.Printf("\n== %s ==\n", g.Name)
 				if err := s.importTemplate(j, g.ID); err != nil {
 					return err

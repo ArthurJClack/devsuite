@@ -699,6 +699,9 @@ func (s *Server) apiActivity(w http.ResponseWriter, r *http.Request) (any, error
 	all := []Activity{}
 	var wg sync.WaitGroup
 	for _, g := range s.team().Games {
+		if g.Archived {
+			continue
+		}
 		wg.Add(1)
 		go func(g Game) {
 			defer wg.Done()
